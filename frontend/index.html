@@ -1,0 +1,547 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>scapy-web · packet forge</title>
+<style>
+  :root{
+    --bg:#0d1017; --panel:#151a23; --panel2:#1b212c; --edge:#232c3a;
+    --ink:#e6edf6; --dim:#8b98ab; --faint:#5b6675;
+    --accent:#5ea1ff; --accent2:#7c5cff;
+    --ok:#3fd08a; --warn:#f5b451; --bad:#ff6b6b; --recv:#5ee0c8;
+    --mono:"SF Mono",ui-monospace,"JetBrains Mono",Menlo,Consolas,monospace;
+    --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,system-ui,sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:13px;line-height:1.45}
+  a{color:var(--accent)}
+  button{font-family:inherit;cursor:pointer}
+  input,select,textarea{font-family:var(--mono);font-size:12px}
+  ::-webkit-scrollbar{width:10px;height:10px}
+  ::-webkit-scrollbar-thumb{background:#2a3444;border-radius:6px}
+  ::-webkit-scrollbar-track{background:transparent}
+
+  header{display:flex;align-items:center;gap:14px;padding:10px 16px;border-bottom:1px solid var(--edge);
+    background:linear-gradient(180deg,#131822,#0f131b)}
+  header h1{font-size:14px;margin:0;letter-spacing:.3px;font-weight:650}
+  header h1 .glyph{color:var(--accent)}
+  .badges{display:flex;gap:8px;margin-left:auto;align-items:center;flex-wrap:wrap}
+  .pill{font-family:var(--mono);font-size:11px;padding:3px 9px;border-radius:20px;border:1px solid var(--edge);
+    background:var(--panel);color:var(--dim);white-space:nowrap}
+  .pill b{color:var(--ink);font-weight:600}
+  .pill.ok{border-color:#1f4d38;color:var(--ok)}
+  .pill.warn{border-color:#5a4620;color:var(--warn)}
+
+  main{display:grid;grid-template-columns:minmax(360px,1.15fr) minmax(340px,1fr);gap:0;height:calc(100vh - 49px)}
+  .col{overflow:auto;padding:16px}
+  .col.left{border-right:1px solid var(--edge)}
+  section{background:var(--panel);border:1px solid var(--edge);border-radius:10px;margin-bottom:14px}
+  section > h2{font-size:11px;text-transform:uppercase;letter-spacing:.9px;color:var(--dim);
+    margin:0;padding:11px 14px;border-bottom:1px solid var(--edge);display:flex;align-items:center;gap:8px}
+  section > h2 .count{margin-left:auto;color:var(--faint);font-weight:500}
+  .body{padding:12px 14px}
+
+  /* tabs */
+  .tabs{display:flex;gap:4px}
+  .tab{padding:4px 12px;border-radius:7px;border:1px solid transparent;background:transparent;color:var(--dim);font-size:12px}
+  .tab.on{background:var(--panel2);border-color:var(--edge);color:var(--ink)}
+
+  /* layer cards */
+  .layer{border:1px solid var(--edge);border-radius:9px;margin-bottom:10px;background:var(--panel2);overflow:hidden}
+  .layer .lh{display:flex;align-items:center;gap:8px;padding:8px 11px;background:#1e2532;border-bottom:1px solid var(--edge)}
+  .layer .lh .name{font-family:var(--mono);font-weight:650;color:var(--accent)}
+  .layer .lh .move,.layer .lh .del{margin-left:0;border:1px solid var(--edge);background:var(--panel);
+    color:var(--dim);border-radius:6px;width:24px;height:24px;line-height:1;font-size:13px;padding:0}
+  .layer .lh .del{margin-left:auto;color:var(--bad);border-color:#4a2630}
+  .layer .lh .move:hover{color:var(--ink)}
+  .fields{display:grid;grid-template-columns:auto 1fr;gap:6px 10px;padding:10px 12px;align-items:center}
+  .fields label{font-family:var(--mono);font-size:11px;color:var(--dim);text-align:right;white-space:nowrap}
+  .fields label .ty{color:var(--faint);font-size:10px}
+  .fields input{width:100%;background:#0e131b;border:1px solid var(--edge);color:var(--ink);
+    padding:5px 8px;border-radius:6px}
+  .fields input:focus{outline:none;border-color:var(--accent)}
+  .fields input::placeholder{color:var(--faint)}
+  .fields .full{grid-column:1 / -1}
+  .morebtn{background:transparent;border:none;color:var(--accent);font-size:11px;padding:2px 12px 10px;font-family:var(--mono)}
+
+  .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .row.mb{margin-bottom:10px}
+  select.ctrl,input.ctrl,textarea.ctrl{background:#0e131b;border:1px solid var(--edge);color:var(--ink);
+    padding:6px 9px;border-radius:7px}
+  textarea.ctrl{width:100%;resize:vertical;min-height:84px;line-height:1.5}
+  select.ctrl:focus,input.ctrl:focus,textarea.ctrl:focus{outline:none;border-color:var(--accent)}
+  label.fld{display:flex;flex-direction:column;gap:4px;font-size:11px;color:var(--dim)}
+  label.fld .ctrl{min-width:0}
+
+  .btn{border:1px solid var(--edge);background:var(--panel2);color:var(--ink);padding:7px 14px;border-radius:8px;font-size:12px;font-weight:550}
+  .btn:hover{border-color:var(--faint)}
+  .btn.pri{background:linear-gradient(180deg,#3f7fe0,#2f6bd0);border-color:#2f6bd0;color:#fff}
+  .btn.pri:hover{filter:brightness(1.08)}
+  .btn.danger{background:#3a1d24;border-color:#5a2b34;color:var(--bad)}
+  .btn.ghost{background:transparent}
+  .btn:disabled{opacity:.45;cursor:not-allowed}
+  .btn.sm{padding:4px 10px;font-size:11px}
+
+  .chips{display:flex;flex-wrap:wrap;gap:6px}
+  .chip{font-family:var(--mono);font-size:11px;padding:4px 10px;border-radius:7px;border:1px solid var(--edge);
+    background:var(--panel2);color:var(--dim)}
+  .chip:hover{border-color:var(--accent);color:var(--ink)}
+
+  pre.out{font-family:var(--mono);font-size:11.5px;background:#0b0f16;border:1px solid var(--edge);border-radius:8px;
+    padding:11px;overflow:auto;margin:0;white-space:pre;color:#cdd6e2;max-height:260px}
+  .kv{display:flex;gap:14px;flex-wrap:wrap;font-family:var(--mono);font-size:11px;color:var(--dim);margin-bottom:9px}
+  .kv b{color:var(--ink)}
+  .err{color:var(--bad);font-family:var(--mono);font-size:12px;white-space:pre-wrap}
+
+  /* console */
+  .console{font-family:var(--mono);font-size:11.5px;background:#0a0d13;border:1px solid var(--edge);border-radius:8px;
+    height:340px;overflow:auto;padding:8px 10px}
+  .ln{display:flex;gap:9px;padding:1px 0;white-space:pre-wrap;word-break:break-word}
+  .ln .ts{color:var(--faint);flex:none}
+  .ln.sent .m{color:#cdd6e2}
+  .ln.recv .m{color:var(--recv)}
+  .ln.error .m{color:var(--bad)}
+  .ln.info .m{color:var(--dim)}
+  .ln .tag{flex:none;width:44px;color:var(--faint)}
+  .ln.sent .tag{color:var(--accent)}
+  .ln.recv .tag{color:var(--recv)}
+  .ln.error .tag{color:var(--bad)}
+
+  .stats{display:flex;gap:10px}
+  .stat{flex:1;background:var(--panel2);border:1px solid var(--edge);border-radius:9px;padding:9px 11px;text-align:center}
+  .stat .v{font-family:var(--mono);font-size:20px;font-weight:600;color:var(--ink)}
+  .stat.s .v{color:var(--accent)} .stat.r .v{color:var(--recv)} .stat.e .v{color:var(--bad)}
+  .stat .l{font-size:10px;text-transform:uppercase;letter-spacing:.7px;color:var(--faint);margin-top:2px}
+
+  .hint{font-size:11px;color:var(--faint);margin-top:6px;line-height:1.5}
+  .hidden{display:none!important}
+  datalist{color:#000}
+  .searchwrap{position:relative;flex:1;min-width:160px}
+  #layerSearchResults{position:absolute;z-index:20;top:100%;left:0;right:0;background:var(--panel2);
+    border:1px solid var(--edge);border-radius:8px;margin-top:4px;max-height:280px;overflow:auto;display:none;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+  #layerSearchResults div{padding:6px 10px;font-family:var(--mono);font-size:12px;cursor:pointer}
+  #layerSearchResults div:hover,#layerSearchResults div.sel{background:#28324a}
+  #layerSearchResults div small{color:var(--faint)}
+</style>
+</head>
+<body>
+<header>
+  <h1><span class="glyph">◆</span> scapy&#8202;·&#8202;web <span style="color:var(--faint);font-weight:400">packet forge</span></h1>
+  <div class="badges" id="badges">
+    <span class="pill" id="pillScapy">scapy …</span>
+    <span class="pill" id="pillRoot">privilege …</span>
+    <span class="pill" id="pillIface">iface …</span>
+  </div>
+</header>
+
+<main>
+  <!-- ============ LEFT: builder ============ -->
+  <div class="col left">
+    <section>
+      <h2>Templates</h2>
+      <div class="body">
+        <div class="chips" id="templates"></div>
+        <div class="hint">Templates load a starting point into the builder or expression. Edit freely afterward.</div>
+      </div>
+    </section>
+
+    <section>
+      <h2>
+        Packet
+        <div class="tabs" style="margin-left:auto">
+          <button class="tab on" data-mode="builder" id="tabBuilder">Layer builder</button>
+          <button class="tab" data-mode="expression" id="tabExpr">Scapy expression</button>
+        </div>
+      </h2>
+
+      <!-- builder mode -->
+      <div class="body" id="builderPane">
+        <div id="layers"></div>
+        <div class="row mb">
+          <div class="searchwrap">
+            <input class="ctrl" id="layerSearch" placeholder="add layer — type to search all Scapy layers…" style="width:100%" autocomplete="off"/>
+            <div id="layerSearchResults"></div>
+          </div>
+        </div>
+        <div class="chips" id="quickLayers"></div>
+        <label class="fld" style="margin-top:12px">
+          <span>Payload (appended as Raw)</span>
+          <input class="ctrl" id="payload" placeholder='e.g. GET / HTTP/1.0\r\n\r\n'/>
+        </label>
+      </div>
+
+      <!-- expression mode -->
+      <div class="body hidden" id="exprPane">
+        <textarea class="ctrl" id="expression" spellcheck="false"
+          placeholder='IP(dst="10.0.0.1")/TCP(dport=80,flags="S")'></textarea>
+        <div class="hint">Full Scapy power. The Scapy namespace is available (IP, TCP, RandIP, fuzz, …).
+          Must evaluate to a single packet. Example: <code>fuzz(IP(dst="10.0.0.1")/UDP()/DNS())</code></div>
+      </div>
+    </section>
+
+    <section>
+      <h2>Preview <span class="count" id="previewLen"></span></h2>
+      <div class="body">
+        <div class="row mb">
+          <button class="btn pri" id="btnPreview">Build &amp; preview</button>
+          <span class="kv" id="previewMeta"></span>
+        </div>
+        <div id="previewErr" class="err hidden"></div>
+        <div id="previewOut" class="hidden">
+          <div class="tabs" style="margin-bottom:8px">
+            <button class="tab on" data-pv="show">Structure</button>
+            <button class="tab" data-pv="hexdump">Hex</button>
+            <button class="tab" data-pv="summary">Summary</button>
+            <button class="tab" data-pv="repr">Scapy cmd</button>
+          </div>
+          <pre class="out" id="previewShow"></pre>
+          <pre class="out hidden" id="previewHex"></pre>
+          <pre class="out hidden" id="previewSummary"></pre>
+          <pre class="out hidden" id="previewRepr"></pre>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- ============ RIGHT: send ============ -->
+  <div class="col right">
+    <section>
+      <h2>Transmit</h2>
+      <div class="body">
+        <div class="row mb">
+          <label class="fld"><span>Mode</span>
+            <select class="ctrl" id="sendMode">
+              <option value="count">Fixed count</option>
+              <option value="duration">For duration</option>
+              <option value="continuous">Continuous</option>
+            </select>
+          </label>
+          <label class="fld" id="wrapCount"><span>Count</span>
+            <input class="ctrl" id="count" type="number" min="1" value="10" style="width:90px"/>
+          </label>
+          <label class="fld hidden" id="wrapDuration"><span>Duration (s)</span>
+            <input class="ctrl" id="duration" type="number" min="0.1" step="0.1" value="10" style="width:90px"/>
+          </label>
+          <label class="fld"><span>Interval (s)</span>
+            <input class="ctrl" id="interval" type="number" min="0" step="0.01" value="0.1" style="width:90px"/>
+          </label>
+        </div>
+        <div class="row mb">
+          <label class="fld" style="flex:1"><span>Interface</span>
+            <select class="ctrl" id="iface"></select>
+          </label>
+          <label class="fld"><span>&nbsp;</span>
+            <span class="row" style="gap:6px;padding-bottom:5px">
+              <input type="checkbox" id="expectResp"/> <span style="color:var(--dim)">Wait for response</span>
+            </span>
+          </label>
+          <label class="fld hidden" id="wrapTimeout"><span>Timeout (s)</span>
+            <input class="ctrl" id="timeout" type="number" min="0.1" step="0.1" value="2" style="width:80px"/>
+          </label>
+        </div>
+        <div class="row mb">
+          <label class="row" style="gap:6px">
+            <input type="checkbox" id="dryRun"/> <span style="color:var(--warn)">Dry run — build &amp; log only, don't send</span>
+          </label>
+        </div>
+        <div class="row">
+          <button class="btn pri" id="btnStart">▶ Start</button>
+          <button class="btn danger hidden" id="btnStop">■ Stop</button>
+          <button class="btn ghost sm" id="btnClear" style="margin-left:auto">Clear log</button>
+        </div>
+        <div class="hint" id="sendHint"></div>
+      </div>
+    </section>
+
+    <section>
+      <h2>Live <span class="count" id="jobStatus"></span></h2>
+      <div class="body">
+        <div class="stats" style="margin-bottom:11px">
+          <div class="stat s"><div class="v" id="stSent">0</div><div class="l">sent</div></div>
+          <div class="stat r"><div class="v" id="stRecv">0</div><div class="l">received</div></div>
+          <div class="stat e"><div class="v" id="stErr">0</div><div class="l">errors</div></div>
+        </div>
+        <div class="console" id="console"></div>
+      </div>
+    </section>
+  </div>
+</main>
+
+<script>
+const $ = s => document.querySelector(s);
+const el = (t,c,txt)=>{const e=document.createElement(t);if(c)e.className=c;if(txt!=null)e.textContent=txt;return e;};
+const api = (p,opt)=>fetch(p,opt).then(r=>r.json());
+
+let LAYERS = {common:[],other:[]};
+let LAYER_MAP = {};       // name -> {name, fields:[{name,type,default}]}
+let state = { mode:'builder', layers:[] };  // layers: [{name, fields:{}, showAll:bool}]
+
+// ---------------- templates ----------------
+const TEMPLATES = [
+  {name:'TCP SYN', mode:'builder', layers:[
+    {name:'IP', fields:{dst:'10.0.0.1'}}, {name:'TCP', fields:{dport:'80', flags:'S'}}]},
+  {name:'ICMP ping', mode:'builder', layers:[
+    {name:'IP', fields:{dst:'10.0.0.1'}}, {name:'ICMP', fields:{}}]},
+  {name:'UDP', mode:'builder', layers:[
+    {name:'IP', fields:{dst:'10.0.0.1'}}, {name:'UDP', fields:{dport:'9999'}}], payload:'hello'},
+  {name:'DNS query', mode:'expression', expression:'IP(dst="10.0.0.1")/UDP(dport=53)/DNS(rd=1,qd=DNSQR(qname="meter.com"))'},
+  {name:'ARP who-has', mode:'expression', expression:'Ether(dst="ff:ff:ff:ff:ff:ff")/ARP(pdst="10.0.0.1")'},
+  {name:'DHCP Discover', mode:'expression', expression:'Ether(dst="ff:ff:ff:ff:ff:ff")/IP(src="0.0.0.0",dst="255.255.255.255")/UDP(sport=68,dport=67)/BOOTP(chaddr=RandMAC())/DHCP(options=[("message-type","discover"),"end"])'},
+  {name:'SYN flood (rand src)', mode:'expression', expression:'IP(src=RandIP(),dst="10.0.0.1")/TCP(sport=RandShort(),dport=80,flags="S")',
+     send:{mode:'duration',duration:5,interval:0}},
+  {name:'ICMPv6 echo', mode:'expression', expression:'IPv6(dst="fe80::1")/ICMPv6EchoRequest()'},
+  {name:'VLAN-tagged', mode:'expression', expression:'Ether()/Dot1Q(vlan=100)/IP(dst="10.0.0.1")/ICMP()'},
+  {name:'Fuzzed IP/UDP', mode:'expression', expression:'fuzz(IP(dst="10.0.0.1")/UDP()/DNS())'},
+];
+
+function loadTemplate(t){
+  if(t.mode==='expression'){
+    setMode('expression');
+    $('#expression').value = t.expression;
+  } else {
+    setMode('builder');
+    state.layers = (t.layers||[]).map(l=>({name:l.name, fields:{...(l.fields||{})}, showAll:false}));
+    $('#payload').value = t.payload || '';
+    renderLayers();
+  }
+  if(t.send){
+    if(t.send.mode){ $('#sendMode').value=t.send.mode; onModeChange(); }
+    if(t.send.duration!=null) $('#duration').value=t.send.duration;
+    if(t.send.interval!=null) $('#interval').value=t.send.interval;
+  }
+}
+
+// ---------------- init ----------------
+async function init(){
+  // templates chips
+  const tc=$('#templates');
+  TEMPLATES.forEach(t=>{const c=el('button','chip',t.name);c.onclick=()=>loadTemplate(t);tc.appendChild(c);});
+
+  // env
+  try{
+    const env = await api('/api/env');
+    $('#pillScapy').innerHTML = 'scapy <b>'+(env.scapy_version||'?')+'</b>';
+    const rp=$('#pillRoot');
+    if(env.root){ rp.className='pill ok'; rp.innerHTML='root — <b>live send ok</b>'; }
+    else { rp.className='pill warn'; rp.innerHTML='not root — <b>use sudo or dry run</b>'; }
+    const ifsel=$('#iface');
+    ifsel.appendChild(el('option',null,''));  ifsel.lastChild.value='';  ifsel.lastChild.textContent='(auto)';
+    (env.interfaces||[]).forEach(i=>{const o=el('option',null,i);o.value=i;ifsel.appendChild(o);});
+    if(env.default_iface) ifsel.value = env.interfaces && env.interfaces.includes(env.default_iface) ? env.default_iface : '';
+    $('#pillIface').innerHTML='iface <b>'+(env.default_iface||'?')+'</b>';
+  }catch(e){ $('#pillScapy').textContent='backend offline'; }
+
+  // layers
+  LAYERS = await api('/api/layers');
+  [...LAYERS.common, ...LAYERS.other].forEach(l=>LAYER_MAP[l.name]=l);
+  const ql=$('#quickLayers');
+  LAYERS.common.forEach(l=>{const c=el('button','chip',l.name);c.onclick=()=>addLayer(l.name);ql.appendChild(c);});
+
+  setupLayerSearch();
+  renderLayers();
+}
+
+// ---------------- mode tabs ----------------
+function setMode(m){
+  state.mode=m;
+  $('#tabBuilder').classList.toggle('on', m==='builder');
+  $('#tabExpr').classList.toggle('on', m==='expression');
+  $('#builderPane').classList.toggle('hidden', m!=='builder');
+  $('#exprPane').classList.toggle('hidden', m!=='expression');
+}
+$('#tabBuilder').onclick=()=>setMode('builder');
+$('#tabExpr').onclick=()=>setMode('expression');
+
+// ---------------- layer builder ----------------
+function addLayer(name){
+  if(!LAYER_MAP[name]){ alert('Unknown layer: '+name); return; }
+  state.layers.push({name, fields:{}, showAll:false});
+  renderLayers();
+}
+function removeLayer(i){ state.layers.splice(i,1); renderLayers(); }
+function moveLayer(i,d){
+  const j=i+d; if(j<0||j>=state.layers.length) return;
+  const t=state.layers[i]; state.layers[i]=state.layers[j]; state.layers[j]=t; renderLayers();
+}
+
+// fields deemed "primary" — shown by default; rest behind "more".
+const HIDE_DEFAULT = new Set(['version','ihl','len','chksum','id','flags_frag','reserved',
+  'dataofs','window','urgptr','options','ttl_hl','plen','nh','fl','tc']);
+
+function renderLayers(){
+  const host=$('#layers'); host.innerHTML='';
+  state.layers.forEach((L,i)=>{
+    const def = LAYER_MAP[L.name];
+    const card=el('div','layer');
+    const lh=el('div','lh');
+    lh.appendChild(el('span','name',L.name));
+    const up=el('button','move','↑'); up.title='move up'; up.onclick=()=>moveLayer(i,-1);
+    const dn=el('button','move','↓'); dn.title='move down'; dn.onclick=()=>moveLayer(i,1);
+    const del=el('button','del','✕'); del.title='remove'; del.onclick=()=>removeLayer(i);
+    lh.append(up,dn,del); card.appendChild(lh);
+
+    const fields=el('div','fields');
+    const all = def ? def.fields : [];
+    const primary = all.filter(f=>!HIDE_DEFAULT.has(f.name));
+    const shown = L.showAll ? all : primary;
+    shown.forEach(f=>{
+      const lab=el('label'); lab.innerHTML = f.name+' <span class="ty">'+f.type.replace('Field','')+'</span>';
+      const inp=el('input'); inp.value = L.fields[f.name] ?? '';
+      inp.placeholder = f.default===null||f.default===undefined ? '' : String(f.default);
+      inp.oninput=()=>{ if(inp.value==='') delete L.fields[f.name]; else L.fields[f.name]=inp.value; };
+      fields.append(lab,inp);
+    });
+    card.appendChild(fields);
+    if(all.length>primary.length){
+      const mb=el('button','morebtn', L.showAll?'— fewer fields':('+ '+(all.length-primary.length)+' more fields'));
+      mb.onclick=()=>{L.showAll=!L.showAll;renderLayers();};
+      card.appendChild(mb);
+    }
+    host.appendChild(card);
+  });
+}
+
+function setupLayerSearch(){
+  const inp=$('#layerSearch'), box=$('#layerSearchResults');
+  const names=[...LAYERS.common, ...LAYERS.other];
+  let sel=-1, cur=[];
+  function render(){
+    const q=inp.value.trim().toLowerCase();
+    cur = !q ? [] : names.filter(l=>l.name.toLowerCase().includes(q)).slice(0,40);
+    box.innerHTML='';
+    if(!cur.length){ box.style.display='none'; return; }
+    cur.forEach((l,idx)=>{
+      const d=el('div'); d.innerHTML = l.name+' <small>'+l.fields.length+' fields</small>';
+      if(idx===sel)d.classList.add('sel');
+      d.onclick=()=>{ addLayer(l.name); inp.value=''; box.style.display='none'; };
+      box.appendChild(d);
+    });
+    box.style.display='block';
+  }
+  inp.oninput=()=>{sel=-1;render();};
+  inp.onkeydown=e=>{
+    if(e.key==='ArrowDown'){sel=Math.min(sel+1,cur.length-1);render();e.preventDefault();}
+    else if(e.key==='ArrowUp'){sel=Math.max(sel-1,0);render();e.preventDefault();}
+    else if(e.key==='Enter'){ if(cur[sel]){addLayer(cur[sel].name);} else if(cur[0]){addLayer(cur[0].name);} inp.value='';box.style.display='none';}
+    else if(e.key==='Escape'){box.style.display='none';}
+  };
+  document.addEventListener('click',e=>{ if(!box.contains(e.target)&&e.target!==inp) box.style.display='none'; });
+}
+
+// ---------------- build spec ----------------
+function buildSpec(){
+  if(state.mode==='expression'){
+    return {mode:'expression', expression:$('#expression').value};
+  }
+  return {
+    mode:'builder',
+    layers: state.layers.map(L=>({name:L.name, fields:L.fields})),
+    payload: $('#payload').value || null,
+  };
+}
+
+// ---------------- preview ----------------
+$('#btnPreview').onclick = doPreview;
+async function doPreview(){
+  const errBox=$('#previewErr'), out=$('#previewOut');
+  errBox.classList.add('hidden');
+  try{
+    const r = await fetch('/api/preview',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(buildSpec())});
+    const d = await r.json();
+    if(!r.ok || d.error){ errBox.textContent=d.error||'preview failed'; errBox.classList.remove('hidden'); out.classList.add('hidden'); return; }
+    $('#previewShow').textContent=d.show;
+    $('#previewHex').textContent=d.hexdump;
+    $('#previewSummary').textContent=d.summary;
+    $('#previewRepr').textContent=d.repr;
+    $('#previewLen').textContent=d.length+' bytes';
+    $('#previewMeta').innerHTML='<span><b>'+d.layers.join(' / ')+'</b></span>'+
+      '<span>'+(d.l2?'L2 (sendp)':'L3 (send)')+'</span>';
+    out.classList.remove('hidden');
+  }catch(e){ errBox.textContent=String(e); errBox.classList.remove('hidden'); }
+}
+document.querySelectorAll('[data-pv]').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('[data-pv]').forEach(x=>x.classList.toggle('on',x===b));
+  ['show','hex','summary','repr'].forEach(k=>$('#preview'+k.charAt(0).toUpperCase()+k.slice(1)).classList.add('hidden'));
+  const map={show:'previewShow',hexdump:'previewHex',summary:'previewSummary',repr:'previewRepr'};
+  $('#'+map[b.dataset.pv]).classList.remove('hidden');
+});
+
+// ---------------- transmit ----------------
+function onModeChange(){
+  const m=$('#sendMode').value;
+  $('#wrapCount').classList.toggle('hidden', m!=='count');
+  $('#wrapDuration').classList.toggle('hidden', m!=='duration');
+}
+$('#sendMode').onchange=onModeChange;
+$('#expectResp').onchange=()=>$('#wrapTimeout').classList.toggle('hidden',!$('#expectResp').checked);
+
+let ws=null, jobId=null;
+function setRunning(on){
+  $('#btnStart').classList.toggle('hidden',on);
+  $('#btnStop').classList.toggle('hidden',!on);
+}
+function clog(kind,msg,ts){
+  const c=$('#console');
+  const line=el('div','ln '+kind);
+  const d = ts? new Date(ts*1000): new Date();
+  line.appendChild(el('span','ts', d.toLocaleTimeString('en-US',{hour12:false})+'.'+String(d.getMilliseconds()).padStart(3,'0')));
+  line.appendChild(el('span','tag', kind.toUpperCase()));
+  line.appendChild(el('span','m', msg));
+  c.appendChild(line);
+  c.scrollTop=c.scrollHeight;
+}
+$('#btnClear').onclick=()=>{$('#console').innerHTML='';};
+
+$('#btnStart').onclick = async ()=>{
+  const cfg = {
+    spec: buildSpec(),
+    mode: $('#sendMode').value,
+    count: parseInt($('#count').value)||1,
+    duration: parseFloat($('#duration').value)||1,
+    interval: parseFloat($('#interval').value)||0,
+    iface: $('#iface').value || null,
+    expect_response: $('#expectResp').checked,
+    timeout: parseFloat($('#timeout').value)||2,
+    dry_run: $('#dryRun').checked,
+  };
+  if(!cfg.dry_run && cfg.mode==='continuous'){
+    if(!confirm('Continuous LIVE send — this keeps transmitting until you press Stop. Continue?')) return;
+  }
+  const r = await fetch('/api/jobs',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(cfg)});
+  const d = await r.json();
+  if(!r.ok || d.error){ clog('error', d.error||'failed to start'); return; }
+  jobId=d.id; setRunning(true);
+  $('#stSent').textContent='0';$('#stRecv').textContent='0';$('#stErr').textContent='0';
+  openWs(jobId);
+};
+
+$('#btnStop').onclick = async ()=>{ if(jobId) await fetch('/api/jobs/'+jobId+'/stop',{method:'POST'}); };
+
+function openWs(id){
+  const proto = location.protocol==='https:'?'wss':'ws';
+  ws = new WebSocket(proto+'://'+location.host+'/ws/jobs/'+id);
+  ws.onmessage = ev=>{
+    const s = JSON.parse(ev.data);
+    if(s.error){ clog('error',s.error); return; }
+    (s.logs||[]).forEach(l=>clog(l.kind,l.msg,l.t));
+    $('#stSent').textContent=s.sent; $('#stRecv').textContent=s.received; $('#stErr').textContent=s.errors;
+    $('#jobStatus').textContent=s.status;
+    if(['done','stopped','error'].includes(s.status)){ setRunning(false); }
+  };
+  ws.onclose = ()=>{ setRunning(false); };
+  ws.onerror = ()=>{ clog('error','websocket error — is the backend running?'); setRunning(false); };
+}
+
+function updateHint(){
+  const dry=$('#dryRun').checked, m=$('#sendMode').value;
+  let s = dry ? 'Dry run: packets are built and logged, nothing hits the wire.'
+             : 'LIVE: raw packets will be transmitted from this host. Ensure you are authorized to test this network.';
+  $('#sendHint').textContent=s;
+}
+$('#dryRun').onchange=updateHint;
+onModeChange(); updateHint(); init();
+</script>
+</body>
+</html>
